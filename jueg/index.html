@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Rompecabezas</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #ffdde1, #ee9ca7);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+}
+
+h1 { color: white; margin-bottom: 5px; }
+
+#login {
+    background: rgba(255,255,255,0.2);
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    color: white;
+}
+
+input {
+    padding: 8px;
+    border-radius: 6px;
+    border: none;
+    margin-right: 5px;
+}
+
+#preview {
+    margin: 10px;
+    border: 3px solid white;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+#preview img {
+    width: 120px;
+    height: 120px;
+    object-fit: cover;
+}
+
+#info {
+    color: white;
+    margin-bottom: 10px;
+}
+
+#puzzle {
+    display: grid;
+    gap: 2px;
+    background: #fff;
+    padding: 5px;
+    border-radius: 10px;
+}
+
+.pieza {
+    width: 40px;
+    height: 40px;
+    background-size: cover;
+    cursor: pointer;
+    border-radius: 3px;
+}
+
+.vacio {
+    background: transparent;
+    cursor: default;
+}
+
+button {
+    margin-top: 10px;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    background: #ff4b5c;
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:disabled { background: gray; }
+</style>
+</head>
+
+<body>
+
+<h1>💕 Rompecabezas 💕</h1>
+
+<div id="login">
+    Nombre:
+    <input type="text" id="nombreJugador" placeholder="Escribe tu nombre">
+    <button onclick="guardarJugador()">Guardar</button>
+</div>
+
+<div id="preview">
+    <img id="previewImg" src="">
+</div>
+
+<div id="info">
+    Jugador: <span id="jugador"></span> |
+    Nivel: <span id="nivel"></span> |
+    Movimientos: <span id="movimientos">0</span>
+</div>
+
+<div id="puzzle"></div>
+
+<button id="btnNext" disabled>Siguiente Nivel ➡</button>
+
+<script>
+const puzzle = document.getElementById("puzzle");
+const movimientosTexto = document.getElementById("movimientos");
+const nivelTexto = document.getElementById("nivel");
+const jugadorTexto = document.getElementById("jugador");
+const btnNext = document.getElementById("btnNext");
+const previewImg = document.getElementById("previewImg");
+const loginDiv = document.getElementById("login");
+
+let jugador = localStorage.getItem("jugadorActivo") || "";
+let nivel = 1;
+let movimientos = 0;
+let size = 6;
+let board = [];
+let emptyValue;
+
+if (jugador) iniciarJugador(jugador);
+
+function guardarJugador() {
+    const nombre = document.getElementById("nombreJugador").value.trim();
+    if (!nombre) {
+        alert("⚠ Escribe un nombre");
+        return;
+    }
+
+    localStorage.setItem("jugadorActivo", nombre);
+    iniciarJugador(nombre);
+}
+
+function iniciarJugador(nombre) {
+    jugador = nombre;
+    jugadorTexto.textContent = jugador;
+
+    // 🔥 Ocultar login
+    loginDiv.style.display = "none";
+
+    nivel = parseInt(localStorage.getItem(`${jugador}_nivel`)) || 1;
+    nivelTexto.textContent = nivel;
+
+    crearPuzzle();
+}
+
+function calcularDificultad() {
+    if (nivel <= 5) size = 6;
+    else if (nivel <= 15) size = 8;
+    else if (nivel < 40) size = 10;
+    else if (nivel < 80) size = 12;
+    else size = 15;
+}
+
+function crearPuzzle() {
+    puzzle.innerHTML = "";
+    board = [];
+    calcularDificultad();
+
+    puzzle.style.gridTemplateColumns = `repeat(${size}, 40px)`;
+    puzzle.style.gridTemplateRows = `repeat(${size}, 40px)`;
+
+    const total = size * size;
+
+    for (let i = 0; i < total; i++) board.push(i);
+
+    emptyValue = total - 1;
+    previewImg.src = `imagenes/${nivel}.jpg`;
+
+    mezclarSolucionable();
+    render();
+
+    movimientos = 0;
+    movimientosTexto.textContent = movimientos;
+    btnNext.disabled = true;
+}
+
+function mezclarSolucionable() {
+    do {
+        board.sort(() => Math.random() - 0.5);
+    } while (!esSolucionable() || esGanado());
+}
+
+function esGanado() {
+    return board.every((val, i) => val === i);
+}
+
+function esSolucionable() {
+    let inversions = 0;
+
+    for (let i = 0; i < board.length; i++) {
+        for (let j = i + 1; j < board.length; j++) {
+            if (
+                board[i] !== emptyValue &&
+                board[j] !== emptyValue &&
+                board[i] > board[j]
+            ) inversions++;
+        }
+    }
+    return inversions % 2 === 0;
+}
+
+function render() {
+    puzzle.innerHTML = "";
+
+    board.forEach((value, index) => {
+        const pieza = document.createElement("div");
+        pieza.classList.add("pieza");
+
+        if (value === emptyValue) {
+            pieza.classList.add("vacio");
+        } else {
+            const x = value % size;
+            const y = Math.floor(value / size);
+
+            pieza.style.backgroundImage = `url('imagenes/${nivel}.jpg')`;
+            pieza.style.backgroundSize = `${size * 40}px ${size * 40}px`;
+            pieza.style.backgroundPosition = `-${x * 40}px -${y * 40}px`;
+        }
+
+        pieza.onclick = () => mover(index);
+        puzzle.appendChild(pieza);
+    });
+
+    if (esGanado()) {
+        btnNext.disabled = false;
+        localStorage.setItem(`${jugador}_nivel`, nivel + 1);
+
+        setTimeout(() => alert("🎉 ¡Nivel completado!"), 100);
+    }
+}
+
+function mover(index) {
+    const emptyIndex = board.indexOf(emptyValue);
+    const vecinos = obtenerVecinos(emptyIndex);
+
+    if (vecinos.includes(index)) {
+        [board[index], board[emptyIndex]] =
+            [board[emptyIndex], board[index]];
+
+        movimientos++;
+        movimientosTexto.textContent = movimientos;
+
+        render();
+    }
+}
+
+function obtenerVecinos(i) {
+    const vecinos = [];
+    const fila = Math.floor(i / size);
+    const col = i % size;
+
+    if (fila > 0) vecinos.push(i - size);
+    if (fila < size - 1) vecinos.push(i + size);
+    if (col > 0) vecinos.push(i - 1);
+    if (col < size - 1) vecinos.push(i + 1);
+
+    return vecinos;
+}
+
+btnNext.addEventListener("click", () => {
+    nivel++;
+    nivelTexto.textContent = nivel;
+    crearPuzzle();
+});
+</script>
+
+</body>
+</html>
